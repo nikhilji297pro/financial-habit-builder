@@ -35,7 +35,12 @@ export default function MainLayout({ children }) {
   if (!user) return <p style={{ padding: 40, textAlign: 'center', color: '#64748B' }}>Loading…</p>;
 
   return (
-    <UserContext.Provider value={user}>
+    <UserContext.Provider value={{
+      ...user,
+      // Lets the profile page apply a currency/name change immediately,
+      // without waiting for a full page reload.
+      refresh: async () => { const d = await api('/api/auth/me'); setUser(d.user); },
+    }}>
       <div className="shell">
         <aside className={`sidebar ${open ? 'open' : ''}`}>
           <div className="logo">💰 Financial Habit Builder</div>

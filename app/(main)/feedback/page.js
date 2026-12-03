@@ -8,9 +8,11 @@ export default function FeedbackPage() {
   const [form, setForm] = useState({ subject: '', message: '' });
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(() => {
-    api('/api/feedback').then((d) => setList(d.feedback)).catch((e) => setError(e.message));
+    setError('');
+    api('/api/feedback').then((d) => { setList(d.feedback); setLoading(false); }).catch((e) => { setError(e.message); setLoading(false); });
   }, []);
   useEffect(load, [load]);
 
@@ -41,7 +43,8 @@ export default function FeedbackPage() {
       </div>
 
       <h2 className="section-title">My Submissions</h2>
-      {list.length === 0 && <div className="card empty">You have not submitted any feedback yet.</div>}
+      {loading && <p style={{ color: '#64748B' }}>Loading feedback…</p>}
+      {!loading && list.length === 0 && <div className="card empty">You have not submitted any feedback yet.</div>}
       {list.map((f) => (
         <div className="card" key={f.id} style={{ marginBottom: 10 }}>
           <div className="row" style={{ justifyContent: 'space-between' }}>

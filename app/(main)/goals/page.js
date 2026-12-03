@@ -17,9 +17,11 @@ export default function GoalsPage() {
   const [history, setHistory] = useState({}); // goalId -> contributions
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(() => {
-    api('/api/goals').then((d) => setGoals(d.goals)).catch((e) => setError(e.message));
+    setError('');
+    api('/api/goals').then((d) => { setGoals(d.goals); setLoading(false); }).catch((e) => { setError(e.message); setLoading(false); });
   }, []);
   useEffect(load, [load]);
 
@@ -51,8 +53,10 @@ export default function GoalsPage() {
   }
 
   async function refreshHistory(goalId) {
-    const d = await api(`/api/goals/${goalId}/contributions`);
-    setHistory((h) => ({ ...h, [goalId]: d.contributions }));
+    try {
+      const d = await api(`/api/goals/${goalId}/contributions`);
+      setHistory((h) => ({ ...h, [goalId]: d.contributions }));
+    } catch (e) { setError(e.message); }
   }
 
   async function toggleHistory(g) {
@@ -72,13 +76,16 @@ export default function GoalsPage() {
 
   async function deleteContribution(g, c) {
     if (!confirm('Delete this contribution?')) return;
-    await api(`/api/goals/${g.id}/contributions/${c.id}`, { method: 'DELETE' });
-    load(); refreshHistory(g.id);
+    try {
+      await api(`/api/goals/${g.id}/contributions/${c.id}`, { method: 'DELETE' });
+      setError(''); load(); refreshHistory(g.id);
+    } catch (e) { setError(e.message); }
   }
 
   async function remove(g) {
     if (!confirm(`Delete goal “${g.name}” and all its contributions?`)) return;
-    await api(`/api/goals/${g.id}`, { method: 'DELETE' }); load();
+    try { await api(`/api/goals/${g.id}`, { method: 'DELETE' }); setError(''); load(); }
+    catch (e) { setError(e.message); }
   }
 
   function edit(g) {
@@ -112,7 +119,8 @@ export default function GoalsPage() {
         </form>
       </div>
 
-      {goals.length === 0 && <div className="card empty" style={{ marginTop: 16 }}>No goals yet — create your first savings goal above.</div>}
+      {loading && <p style={{ color: '#64748B' }}>Loading goals…</p>}
+      {!loading && goals.length === 0 && <div className="card empty" style={{ marginTop: 16 }}>No goals yet — create your first savings goal above.</div>}
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(320px,100%),1fr))', marginTop: 16 }}>
         {goals.map((g) => (
           <div className="card" key={g.id}>

@@ -1,4 +1,5 @@
 import { query, initDb } from '@/lib/db';
+import { readJson } from '@/lib/validate';
 import { requireUser, err, ok } from '@/lib/auth';
 import { ASSET_CATEGORIES } from '@/lib/constants';
 
@@ -14,7 +15,9 @@ export async function POST(req) {
   const { user, error } = await requireUser();
   if (error) return error;
   await initDb();
-  const { name, category, currentValue, acquisitionDate, description } = await req.json();
+  const { data, error: jsonError } = await readJson(req);
+  if (jsonError) return jsonError;
+  const { name, category, currentValue, acquisitionDate, description } = data;
   if (!name?.trim()) return err('Asset name is required');
   if (!ASSET_CATEGORIES.includes(category)) return err('Invalid category');
   if (!(Number(currentValue) >= 0)) return err('Value must be zero or more');

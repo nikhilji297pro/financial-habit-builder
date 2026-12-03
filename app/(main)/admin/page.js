@@ -1,12 +1,18 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useUser } from '@/components/UserContext';
 import { api } from '@/lib/api';
 import { fmtDate } from '@/lib/format';
-import { IncomeExpenseChart } from '@/components/Charts';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 
 // Admin-only page. The APIs behind it re-check the admin role on the server,
 // so this page cannot be used by ordinary users even if visited directly.
 export default function AdminPage() {
+  const user = useUser();
+  const router = useRouter();
+  // Defence in depth: the server also checks the role on every admin API.
+  useEffect(() => { if (user && user.role !== 'admin') router.replace('/dashboard'); }, [user, router]);
   const [stats, setStats] = useState(null);
   const [users, setUsers] = useState([]);
   const [analytics, setAnalytics] = useState(null);
@@ -25,9 +31,12 @@ export default function AdminPage() {
   }, [search]);
 
   const loadMeta = useCallback(() => {
-    api('/api/admin/dashboard').then((d) => setStats(d.stats)).catch((e) => setError(e.message));
-    api('/api/admin/analytics').then(setAnalytics).catch(() => {});
-    api('/api/admin/feedback').then((d) => setFeedback(d.feedback)).catch(() => {});
+    setError('');
+    Promise.all([
+      api('/api/admin/dashboard').then((d) => setStats(d.stats)),
+      api('/api/admin/analytics').then(setAnalytics),
+      api('/api/admin/feedback').then((d) => setFeedback(d.feedback)),
+    ]).catch((e) => setError(e.message));
   }, []);
   const loadUsers = useCallback(() => {
     api(`/api/admin/users?search=${encodeURIComponent(debSearch)}`).then((d) => setUsers(d.users)).catch(() => {});
@@ -39,20 +48,25 @@ export default function AdminPage() {
   async function toggleStatus(u) {
     const action = u.is_active ? 'disable' : 'reactivate';
     if (!confirm(`${action === 'disable' ? 'Disable' : 'Reactivate'} account for ${u.email}?`)) return;
-    await api(`/api/admin/users/${u.id}/status`, { method: 'PUT', body: { isActive: !u.is_active } });
-    load();
+    try {
+      await api(`/api/admin/users/${u.id}/status`, { method: 'PUT', body: { isActive: !u.is_active } });
+      setError(''); load();
+    } catch (e) { setError(e.message); }
   }
 
   async function setFeedbackStatus(f, status) {
-    await api(`/api/admin/feedback/${f.id}`, { method: 'PUT', body: { status } });
-    load();
+    try {
+      await api(`/api/admin/feedback/${f.id}`, { method: 'PUT', body: { status } });
+      setError(''); load();
+    } catch (e) { setError(e.message); }
   }
 
-  if (error) return <div className="error">{error}</div>;
+  if (user && user.role !== 'admin') return null;
 
   return (
     <div>
       <div className="topbar"><h1>🛡️ Admin Panel</h1></div>
+      {error && <div className="error" style={{ marginBottom: 10 }}>{error} <button className="btn small" onClick={load}>Retry</button></div>}
 
       {stats && (
         <div className="grid cards">
@@ -69,7 +83,15 @@ export default function AdminPage() {
           <div>
             <h2 className="section-title">User Registrations (recent months)</h2>
             <div className="card">
-              <IncomeExpenseChart data={analytics.registrations.map((r) => ({ month: r.month, income: r.users, expenses: 0 }))} />
+              <div className="card" style={{ padding: 0, border: 0 }}>
+                <ResponsiveContainer width="100%" height={240}>
+                  <BarChart data={analytics.registrations}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                    <XAxis dataKey="month" fontSize={12} /><YAxis fontSize={12} allowDecimals={false} />
+                    <Tooltip /><Bar dataKey="users" name="New Users" fill="#2563EB" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
               <p style={{ fontSize: 13, color: '#64748B' }}>Bars show new user registrations per month.</p>
             </div>
           </div>

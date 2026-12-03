@@ -1,10 +1,13 @@
 import bcrypt from 'bcryptjs';
+import { readJson } from '@/lib/validate';
 import { query, initDb } from '@/lib/db';
 import { err, ok, signToken, setAuthCookie } from '@/lib/auth';
 
 export async function POST(req) {
   await initDb();
-  const { email, password } = await req.json();
+  const { data, error: jsonError } = await readJson(req);
+  if (jsonError) return jsonError;
+  const { email, password } = data;
   if (!email || !password) return err('Email and password are required');
 
   const { rows } = await query('SELECT * FROM users WHERE email = $1', [email.toLowerCase()]);

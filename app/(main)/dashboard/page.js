@@ -15,12 +15,14 @@ export default function DashboardPage() {
   const [error, setError] = useState('');
 
   const load = useCallback(() => {
-    api(`/api/dashboard?month=${month}&year=${year}`).then(setData).catch((e) => setError(e.message));
+    setError('');
+    api(`/api/dashboard?month=${month}&year=${year}`).then((d) => { setData(d); setError(''); }).catch((e) => setError(e.message));
   }, [month, year]);
   useEffect(load, [load]);
 
-  if (error) return <div className="error">{error}</div>;
-  if (!data) return <p style={{ color: '#64748B' }}>Loading dashboard…</p>;
+  if (!data) return error
+    ? <div className="error">{error} <button className="btn small" onClick={load}>Retry</button></div>
+    : <p style={{ color: '#64748B' }}>Loading dashboard…</p>;
   const s = data.summary, cur = user.currency;
   const M = (n) => fmtMoney(n, cur);
 
@@ -35,7 +37,7 @@ export default function DashboardPage() {
     <div>
       <div className="topbar">
         <div>
-          <h1>Welcome back, {user.fullName.split(' ')[0]} 👋</h1>
+          <h1>Welcome back, {(user.fullName || 'there').split(' ')[0]} 👋</h1>
           <div style={{ color: '#64748B', fontSize: 14 }}>{now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
         </div>
         <div className="row">
@@ -48,6 +50,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {error && <div className="error" style={{ marginBottom: 10 }}>{error} <button className="btn small" onClick={load}>Retry</button></div>}
       {data.messages.map((m, i) => <div key={i} className="msg">💡 {m}</div>)}
 
       <div className="grid cards">
@@ -65,21 +68,21 @@ export default function DashboardPage() {
       )}
 
       <div className="row" style={{ marginTop: 14 }}>
-        <Link href="/transactions"><button className="btn">+ Add Income / Expense</button></Link>
-        <Link href="/habits"><button className="btn secondary">Create Habit</button></Link>
-        <Link href="/goals"><button className="btn secondary">Create Savings Goal</button></Link>
-        <Link href="/wealth"><button className="btn secondary">Add Asset</button></Link>
-        <Link href="/wealth"><button className="btn secondary">View Reports</button></Link>
+        <Link href="/transactions" className="btn">+ Add Income / Expense</Link>
+        <Link href="/habits" className="btn secondary">Create Habit</Link>
+        <Link href="/goals" className="btn secondary">Create Savings Goal</Link>
+        <Link href="/wealth" className="btn secondary">Add Asset</Link>
+        <Link href="/wealth" className="btn secondary">View Reports</Link>
       </div>
 
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(320px,100%),1fr))', marginTop: 8 }}>
         <div>
           <h2 className="section-title">Income vs Expenses (last 12 months)</h2>
-          <div className="card"><IncomeExpenseChart data={data.monthlyTrend} /></div>
+          <div className="card"><IncomeExpenseChart data={data.monthlyTrend} format={M} /></div>
         </div>
         <div>
           <h2 className="section-title">Expense Breakdown — selected month</h2>
-          <div className="card"><CategoryPie data={data.expenseBreakdown} /></div>
+          <div className="card"><CategoryPie data={data.expenseBreakdown} format={M} /></div>
         </div>
       </div>
 

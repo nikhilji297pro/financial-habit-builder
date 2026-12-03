@@ -5,7 +5,8 @@ import { useUser } from '@/components/UserContext';
 import { fmtMoney, fmtDate } from '@/lib/format';
 import { INCOME_CATEGORIES, EXPENSE_CATEGORIES } from '@/lib/constants';
 
-const blank = { type: 'expense', title: '', amount: '', category: 'Food', txnDate: new Date().toISOString().slice(0, 10), paymentMethod: '', description: '' };
+const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const blank = { type: 'expense', title: '', amount: '', category: 'Food', txnDate: localDate(), paymentMethod: '', description: '' };
 const now = new Date();
 
 export default function TransactionsPage() {
@@ -26,6 +27,7 @@ export default function TransactionsPage() {
   const [yearText, setYearText] = useState(String(now.getFullYear()));
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
 
   // Debounce the title search: typing must not fire a fetch and a full list
   // re-render on every keystroke — that churn is what makes mobile browsers
@@ -39,7 +41,8 @@ export default function TransactionsPage() {
   const load = useCallback(() => {
     const params = { type: filters.type, category: filters.category, sort: filters.sort, search: debSearch };
     const q = new URLSearchParams(Object.fromEntries(Object.entries(params).filter(([, v]) => v)));
-    api(`/api/transactions?${q}`).then((d) => { setTxns(d.transactions); setSummary(d.summary); }).catch((e) => setError(e.message));
+    setError('');
+    api(`/api/transactions?${q}`).then((d) => { setTxns(d.transactions); setSummary(d.summary); setLoading(false); }).catch((e) => { setError(e.message); setLoading(false); });
     api(`/api/budgets?month=${bMonth.month}&year=${bMonth.year}`).then((d) => setBudgets(d.budgets)).catch(() => {});
   }, [filters.type, filters.category, filters.sort, debSearch, bMonth]);
   useEffect(load, [load]);
@@ -60,7 +63,8 @@ export default function TransactionsPage() {
 
   async function remove(id) {
     if (!confirm('Delete this transaction? Totals will update immediately.')) return;
-    await api(`/api/transactions/${id}`, { method: 'DELETE' }); load();
+    try { await api(`/api/transactions/${id}`, { method: 'DELETE' }); setError(''); setMsg('Transaction deleted.'); load(); }
+    catch (e) { setError(e.message); }
   }
 
   function edit(t) {
@@ -73,7 +77,7 @@ export default function TransactionsPage() {
     e.preventDefault(); setError('');
     try {
       await api('/api/budgets', { method: 'POST', body: { ...budgetForm, month: bMonth.month, year: bMonth.year } });
-      setBudgetForm({ category: 'Food', monthlyLimit: '' }); load();
+      setBudgetForm({ category: 'Food', monthlyLimit: '' }); setMsg('Budget saved.'); load();
     } catch (err) { setError(err.message); }
   }
 
@@ -132,7 +136,8 @@ export default function TransactionsPage() {
       </div>
 
       <div className="card" style={{ marginTop: 14, overflowX: 'auto' }}>
-        {txns.length === 0 && <div className="empty">No transactions match. Add your first one above.</div>}
+        {loading && <p style={{ color: '#64748B' }}>Loading transactions…</p>}
+        {!loading && txns.length === 0 && <div className="empty">No transactions match. Add your first one above.</div>}
         {txns.length > 0 && (
           <table>
             <thead><tr><th>Title</th><th>Type</th><th>Category</th><th>Date</th><th style={{ textAlign: 'right' }}>Amount</th><th></th></tr></thead>
@@ -169,7 +174,7 @@ export default function TransactionsPage() {
             setYearText(e.target.value);
             const y = parseInt(e.target.value, 10);
             if (y >= 1970 && y <= 2100) setBMonth({ ...bMonth, year: y });
-          }} />
+          }} onBlur={() => { const y = parseInt(yearText, 10); if (!(y >= 1970 && y <= 2100)) setYearText(String(bMonth.year)); else setBMonth({ ...bMonth, year: y }); }} />
           <button className="btn">Set Budget</button>
         </form>
         {budgets.length === 0 && <div className="empty">No budgets for this month yet.</div>}
@@ -181,7 +186,11 @@ export default function TransactionsPage() {
                 {M(b.spent)} / {M(b.monthly_limit)} · <b className={b.percent >= 100 ? 'neg' : b.percent >= 80 ? 'warn' : 'pos'}>{b.percent}%</b>
                 {b.percent >= 100 ? ' ⚠️ Over budget!' : b.percent >= 80 ? ' ⚠️ Nearing limit' : ''}
               </span>
-              <button className="btn danger small" onClick={async () => { if (confirm('Remove this budget?')) { await api(`/api/budgets/${b.id}`, { method: 'DELETE' }); load(); } }}>Remove</button>
+              <button className="btn danger small" onClick={async () => {
+                if (!confirm('Remove this budget?')) return;
+                try { await api(`/api/budgets/${b.id}`, { method: 'DELETE' }); setError(''); load(); }
+                catch (e) { setError(e.message); }
+              }}>Remove</button>
             </div>
             <div className="progress" style={{ marginTop: 5 }}>
               <div style={{ width: `${Math.min(b.percent, 100)}%`, background: b.percent >= 100 ? '#DC2626' : b.percent >= 80 ? '#F59E0B' : '#16A34A' }} />

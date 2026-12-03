@@ -21,11 +21,15 @@ export default function WealthPage() {
   const [lEdit, setLEdit] = useState(null);
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(() => {
-    api('/api/wealth').then(setWealth).catch((e) => setError(e.message));
-    api('/api/assets').then((d) => setAssets(d.assets)).catch(() => {});
-    api('/api/liabilities').then((d) => setLiabs(d.liabilities)).catch(() => {});
+    setError('');
+    Promise.all([
+      api('/api/wealth').then(setWealth),
+      api('/api/assets').then((d) => setAssets(d.assets)),
+      api('/api/liabilities').then((d) => setLiabs(d.liabilities)),
+    ]).catch((e) => setError(e.message)).finally(() => setLoading(false));
   }, []);
   useEffect(load, [load]);
 
@@ -46,8 +50,10 @@ export default function WealthPage() {
     } catch (err) { setError(err.message); }
   }
   async function snapshot() {
-    await api('/api/wealth/snapshot', { method: 'POST' });
-    setMsg('📸 Wealth snapshot saved for today.'); load();
+    try {
+      await api('/api/wealth/snapshot', { method: 'POST' });
+      setError(''); setMsg('📸 Wealth snapshot saved for today.'); load();
+    } catch (e) { setError(e.message); }
   }
 
   const s = wealth?.summary;
@@ -78,15 +84,15 @@ export default function WealthPage() {
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(320px,100%),1fr))', marginTop: 8 }}>
         <div>
           <h2 className="section-title">Net Worth Growth (snapshots)</h2>
-          <div className="card"><NetWorthChart data={wealth?.snapshots?.map((x) => ({ ...x, date: fmtDate(x.date) }))} /></div>
+          <div className="card"><NetWorthChart data={wealth?.snapshots?.map((x) => ({ ...x, date: fmtDate(x.date) }))} format={M} /></div>
         </div>
         <div>
           <h2 className="section-title">Asset Distribution</h2>
-          <div className="card"><CategoryPie data={wealth?.assetDistribution} /></div>
+          <div className="card"><CategoryPie data={wealth?.assetDistribution} format={M} /></div>
         </div>
       </div>
       <h2 className="section-title">Monthly Income vs Expenses & Savings</h2>
-      <div className="card"><IncomeExpenseChart data={wealth?.monthlyTrend} /></div>
+      <div className="card"><IncomeExpenseChart data={wealth?.monthlyTrend} format={M} /></div>
       {wealth?.monthlyTrend?.length > 0 && (
         <p style={{ fontSize: 13.5, color: '#64748B' }}>
           Savings by month: {wealth.monthlyTrend.map((t) => `${t.month}: ${M(t.savings)}`).join(' · ')}
@@ -113,13 +119,18 @@ export default function WealthPage() {
               </div>
             </form>
             <div style={{ marginTop: 14 }}>
-              {assets.length === 0 && <div className="empty">No assets recorded yet.</div>}
+              {loading && <p style={{ color: '#64748B' }}>Loading assets…</p>}
+              {!loading && assets.length === 0 && <div className="empty">No assets recorded yet.</div>}
               {assets.map((a) => (
                 <div key={a.id} className="row" style={{ justifyContent: 'space-between', padding: '6px 0', borderTop: '1px solid #F1F5F9', fontSize: 14 }}>
                   <span>{a.name} <span style={{ color: '#64748B' }}>({a.category})</span></span>
                   <span><b>{M(a.current_value)}</b>{' '}
                     <button className="btn secondary small" onClick={() => { setAEdit(a.id); setAForm({ name: a.name, category: a.category, currentValue: a.current_value, acquisitionDate: a.acquisition_date ? String(a.acquisition_date).slice(0, 10) : '', description: a.description || '' }); }}>Edit</button>{' '}
-                    <button className="btn danger small" onClick={async () => { if (confirm('Delete this asset?')) { await api(`/api/assets/${a.id}`, { method: 'DELETE' }); load(); } }}>✕</button>
+                    <button className="btn danger small" onClick={async () => {
+                      if (!confirm('Delete this asset?')) return;
+                      try { await api(`/api/assets/${a.id}`, { method: 'DELETE' }); setError(''); load(); }
+                      catch (e) { setError(e.message); }
+                    }}>✕</button>
                   </span>
                 </div>
               ))}
@@ -143,13 +154,18 @@ export default function WealthPage() {
               </div>
             </form>
             <div style={{ marginTop: 14 }}>
-              {liabs.length === 0 && <div className="empty">No liabilities recorded — great! 🎉</div>}
+              {loading && <p style={{ color: '#64748B' }}>Loading liabilities…</p>}
+              {!loading && liabs.length === 0 && <div className="empty">No liabilities recorded — great! 🎉</div>}
               {liabs.map((l) => (
                 <div key={l.id} className="row" style={{ justifyContent: 'space-between', padding: '6px 0', borderTop: '1px solid #F1F5F9', fontSize: 14 }}>
                   <span>{l.name} <span style={{ color: '#64748B' }}>({l.category})</span></span>
                   <span><b className="neg">{M(l.outstanding_amount)}</b>{' '}
                     <button className="btn secondary small" onClick={() => { setLEdit(l.id); setLForm({ name: l.name, category: l.category, outstandingAmount: l.outstanding_amount }); }}>Edit</button>{' '}
-                    <button className="btn danger small" onClick={async () => { if (confirm('Delete this liability?')) { await api(`/api/liabilities/${l.id}`, { method: 'DELETE' }); load(); } }}>✕</button>
+                    <button className="btn danger small" onClick={async () => {
+                      if (!confirm('Delete this liability?')) return;
+                      try { await api(`/api/liabilities/${l.id}`, { method: 'DELETE' }); setError(''); load(); }
+                      catch (e) { setError(e.message); }
+                    }}>✕</button>
                   </span>
                 </div>
               ))}

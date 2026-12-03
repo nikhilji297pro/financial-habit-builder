@@ -90,7 +90,8 @@ goal_contributions, assets, liabilities, wealth_snapshots, feedback`.
 npm install
 cp .env.example .env        # fill in DATABASE_URL (any Postgres), JWT_SECRET, SEED_SECRET
 npm run dev                 # http://localhost:3000
-# then visit http://localhost:3000/api/seed?secret=YOUR_SEED_SECRET once
+# seed once (POST + header, not a URL):
+curl -X POST http://localhost:3000/api/seed -H "x-seed-secret: YOUR_SEED_SECRET"
 ```
 
 ## Deploy to Vercel (exact steps — no other account needed)
@@ -108,9 +109,13 @@ npm run dev                 # http://localhost:3000
    - `SEED_SECRET` — any secret string you choose
 5. Click **Deploy**. Wait for the build to finish — you get a live
    `https://your-project.vercel.app` URL. Frontend **and** backend are live together.
-6. Visit `https://your-project.vercel.app/api/seed?secret=YOUR_SEED_SECRET` **once**
-   in the browser. It creates the tables (automatic), the demo account with sample
-   data, and the admin account.
+6. Seed the database **once** from a terminal (the secret never goes in the URL):
+   ```bash
+   curl -X POST https://your-project.vercel.app/api/seed \
+     -H "x-seed-secret: YOUR_SEED_SECRET"
+   ```
+   It creates the tables (automatic), the demo account with sample data, and the
+   admin account. Re-running is safe — it never resets existing passwords.
 7. Go to the site and log in.
 
 ## Demo Credentials (fictional sample data)

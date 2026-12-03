@@ -1,11 +1,14 @@
 import { query, initDb } from '@/lib/db';
+import { readJson } from '@/lib/validate';
 import { requireUser, err, ok } from '@/lib/auth';
 
 export async function PUT(req, { params }) {
   const { user, error } = await requireUser();
   if (error) return error;
   await initDb();
-  const { name, description, frequency, reminderTime, targetAmount, isActive } = await req.json();
+  const { data, error: jsonError } = await readJson(req);
+  if (jsonError) return jsonError;
+  const { name, description, frequency, reminderTime, targetAmount, isActive } = data;
   if (!name?.trim()) return err('Habit name is required');
   if (!['daily', 'weekly', 'monthly'].includes(frequency)) return err('Invalid frequency');
   const { rows } = await query(

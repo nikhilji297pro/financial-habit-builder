@@ -1,6 +1,7 @@
 import { query, initDb } from '@/lib/db';
 import { requireUser, err, ok } from '@/lib/auth';
 import { INCOME_CATEGORIES, EXPENSE_CATEGORIES } from '@/lib/constants';
+import { readJson, validDate, queryMonthYear } from '@/lib/validate';
 
 export async function GET(req) {
   const { user, error } = await requireUser();
@@ -17,8 +18,9 @@ export async function GET(req) {
   if (p.get('from')) add('txn_date >= ?', p.get('from'));
   if (p.get('to')) add('txn_date <= ?', p.get('to'));
   if (p.get('month') && p.get('year')) {
-    add('EXTRACT(MONTH FROM txn_date) = ?', Number(p.get('month')));
-    add('EXTRACT(YEAR FROM txn_date) = ?', Number(p.get('year')));
+    const { month, year } = queryMonthYear(p);
+    add('EXTRACT(MONTH FROM txn_date) = ?', month);
+    add('EXTRACT(YEAR FROM txn_date) = ?', year);
   }
   const sortMap = { date_desc: 'txn_date DESC, id DESC', date_asc: 'txn_date ASC, id ASC', amount_desc: 'amount DESC', amount_asc: 'amount ASC' };
   const order = sortMap[p.get('sort')] || sortMap.date_desc;
@@ -52,13 +54,15 @@ export async function POST(req) {
   const { user, error } = await requireUser();
   if (error) return error;
   await initDb();
-  const { type, title, amount, category, txnDate, paymentMethod, description } = await req.json();
+  const { data, error: jsonError } = await readJson(req);
+  if (jsonError) return jsonError;
+  const { type, title, amount, category, txnDate, paymentMethod, description } = data;
   if (!['income', 'expense'].includes(type)) return err('Type must be income or expense');
   if (!title?.trim()) return err('Title is required');
   if (!(Number(amount) > 0)) return err('Amount must be greater than zero');
   const cats = type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
   if (!cats.includes(category)) return err('Invalid category');
-  if (!txnDate) return err('Date is required');
+  if (!validDate(txnDate)) return err('A valid date is required (YYYY-MM-DD)');
   const { rows } = await query(
     `INSERT INTO transactions (user_id,type,title,amount,category,txn_date,payment_method,description)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,

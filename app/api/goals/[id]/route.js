@@ -1,4 +1,5 @@
 import { query, initDb } from '@/lib/db';
+import { readJson } from '@/lib/validate';
 import { requireUser, err, ok } from '@/lib/auth';
 import { GOAL_CATEGORIES } from '@/lib/constants';
 import { goalWithProgress } from '@/lib/goals';
@@ -7,7 +8,9 @@ export async function PUT(req, { params }) {
   const { user, error } = await requireUser();
   if (error) return error;
   await initDb();
-  const { name, category, targetAmount, targetDate, description } = await req.json();
+  const { data, error: jsonError } = await readJson(req);
+  if (jsonError) return jsonError;
+  const { name, category, targetAmount, targetDate, description } = data;
   if (!name?.trim()) return err('Goal name is required');
   if (!GOAL_CATEGORIES.includes(category)) return err('Invalid category');
   if (!(Number(targetAmount) > 0)) return err('Target amount must be greater than zero');

@@ -1,6 +1,7 @@
 import { query, initDb } from '@/lib/db';
 import { requireUser, err, ok } from '@/lib/auth';
 import { INCOME_CATEGORIES, EXPENSE_CATEGORIES } from '@/lib/constants';
+import { readJson, validDate } from '@/lib/validate';
 
 // Ownership is always checked (user_id = current user) so nobody can touch
 // another user's records by guessing an id.
@@ -8,7 +9,10 @@ export async function PUT(req, { params }) {
   const { user, error } = await requireUser();
   if (error) return error;
   await initDb();
-  const { type, title, amount, category, txnDate, paymentMethod, description } = await req.json();
+  const { data, error: jsonError } = await readJson(req);
+  if (jsonError) return jsonError;
+  const { type, title, amount, category, txnDate, paymentMethod, description } = data;
+  if (!validDate(txnDate)) return err('A valid date is required (YYYY-MM-DD)');
   if (!['income', 'expense'].includes(type)) return err('Invalid type');
   if (!title?.trim()) return err('Title is required');
   if (!(Number(amount) > 0)) return err('Amount must be greater than zero');

@@ -16,7 +16,8 @@ export default function ProfilePage() {
     e.preventDefault(); setError(''); setMsg('');
     try {
       await api('/api/profile', { method: 'PUT', body: form });
-      setMsg('Profile updated. (Currency change applies across the app on next load.)');
+      await user.refresh(); // apply the new name/currency everywhere immediately
+      setMsg('Profile updated. Your preferred currency is now active across the app.');
     } catch (err) { setError(err.message); }
   }
 

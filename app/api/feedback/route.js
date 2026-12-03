@@ -1,4 +1,5 @@
 import { query, initDb } from '@/lib/db';
+import { readJson } from '@/lib/validate';
 import { requireUser, err, ok } from '@/lib/auth';
 
 export async function GET() {
@@ -13,7 +14,9 @@ export async function POST(req) {
   const { user, error } = await requireUser();
   if (error) return error;
   await initDb();
-  const { subject, message } = await req.json();
+  const { data, error: jsonError } = await readJson(req);
+  if (jsonError) return jsonError;
+  const { subject, message } = data;
   if (!subject?.trim() || !message?.trim()) return err('Subject and message are required');
   const { rows } = await query(
     'INSERT INTO feedback (user_id, subject, message) VALUES ($1,$2,$3) RETURNING *',

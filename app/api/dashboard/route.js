@@ -3,6 +3,7 @@ import { requireUser, ok } from '@/lib/auth';
 import { wealthSummary, growthVs } from '@/lib/wealth';
 import { goalWithProgress } from '@/lib/goals';
 import { computeHabitStats } from '@/lib/streaks';
+import { queryMonthYear, todayISO } from '@/lib/validate';
 
 // Everything on the dashboard is aggregated live from the user's own records
 // for the selected month — nothing is hardcoded.
@@ -10,10 +11,7 @@ export async function GET(req) {
   const { user, error } = await requireUser();
   if (error) return error;
   await initDb();
-  const p = new URL(req.url).searchParams;
-  const now = new Date();
-  const month = Number(p.get('month') || now.getUTCMonth() + 1);
-  const year = Number(p.get('year') || now.getUTCFullYear());
+  const { month, year } = queryMonthYear(new URL(req.url).searchParams);
   const uid = user.id;
 
   const sums = await query(
@@ -28,15 +26,18 @@ export async function GET(req) {
   const savingsRate = totalIncome > 0 ? Math.round((netSavings / totalIncome) * 1000) / 10 : 0;
 
   const wealth = await wealthSummary(uid);
+  // Compare against the latest snapshot from a previous day: a snapshot taken
+  // today must not be compared with itself.
   const lastSnap = await query(
-    'SELECT net_worth FROM wealth_snapshots WHERE user_id=$1 ORDER BY snapshot_date DESC, id DESC LIMIT 1', [uid]);
+    'SELECT net_worth FROM wealth_snapshots WHERE user_id=$1 AND snapshot_date < $2 ORDER BY snapshot_date DESC, id DESC LIMIT 1',
+    [uid, todayISO()]);
   const prevNetWorth = lastSnap.rows.length ? Number(lastSnap.rows[0].net_worth) : null;
 
   const trend = await query(
     `SELECT TO_CHAR(DATE_TRUNC('month', txn_date), 'YYYY-MM') AS month,
             COALESCE(SUM(amount) FILTER (WHERE type='income'),0) AS income,
             COALESCE(SUM(amount) FILTER (WHERE type='expense'),0) AS expenses
-     FROM transactions WHERE user_id=$1 AND txn_date >= CURRENT_DATE - INTERVAL '11 months'
+     FROM transactions WHERE user_id=$1 AND txn_date >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '11 months'
      GROUP BY 1 ORDER BY 1`, [uid]);
 
   const breakdown = await query(
