@@ -1,0 +1,21 @@
+{
+  "name": "financial-habit-builder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Financial Habit Builder & Wealth Growth Tracker — full-stack Next.js app (frontend + API + Postgres) deployable to Vercel in a single deployment.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "seed": "node scripts/seed.mjs"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "jose": "^5.9.6",
+    "next": "14.2.30",
+    "pg": "^8.13.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "recharts": "^2.15.0"
+  }
+}
