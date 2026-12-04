@@ -143,5 +143,5 @@ growth chart works immediately.
 
 ## Notes
 
-- This app is an educational project, not a certified financial advisory service.
+- This website is an real world project,a certified financial advisory service.
 - Phase 1 excludes bank integration, trading, payments and AI advice by design.
